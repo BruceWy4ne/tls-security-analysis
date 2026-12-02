@@ -6,9 +6,9 @@ Deep analysis of a TLS 1.2 handshake, certificate validation, cipher suite negot
 
 ## Overview
 
-This project analyzes the complete TLS 1.2 connection establishment process between a Linux client and a remote HTTPS server. Using Wireshark packet captures, the TLS handshake was examined step-by-step to understand protocol negotiation, certificate validation, key exchange mechanisms, and encrypted application-layer communication.
+This project, completed for a graduate course at the University of Maryland, analyzes the TLS 1.2 connection establishment process between a Linux client (Firefox on an Ubuntu VM) and a remote HTTPS server. Using Wireshark packet captures, the TLS handshake was examined step by step to understand protocol negotiation, certificate validation, key exchange, and encrypted application layer communication.
 
-The project also demonstrates HTTPS traffic decryption using exported TLS session secrets, allowing inspection of HTTP requests, HTTP responses, and HTTP/2 traffic that would normally remain encrypted.
+The project also demonstrates HTTPS traffic decryption using exported TLS session secrets, allowing inspection of HTTP/2 and DNS over HTTPS traffic that would normally remain encrypted.
 
 ---
 
@@ -34,7 +34,6 @@ The project also demonstrates HTTPS traffic decryption using exported TLS sessio
 * Ubuntu Linux
 * TLS 1.2
 * SSLKEYLOGFILE
-* OpenSSL
 * badssl.com
 
 ---
@@ -57,6 +56,14 @@ tls-security-analysis/
     ├── 06-HTTPRequest.png
     └── 07-HTTPResponse.png
 ```
+
+---
+
+## About the Capture Files
+
+* Screenshots 01 to 04 come from a capture of a TLS 1.2 session to the badssl.com TLS 1.2 test server, where `TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384` was negotiated.
+* `captures/tls_capture.pcapng` is a separate, later browsing capture. Most of its connections use TLS 1.3 (`TLS_AES_128_GCM_SHA256`), and its TLS 1.2 connections use `TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256`.
+* The session key log file is not included, so the committed capture cannot be decrypted by others.
 
 ---
 
@@ -118,7 +125,7 @@ This suite provides:
 * ECDHE for ephemeral key exchange
 * RSA for server authentication
 * AES-256-GCM for encryption
-* SHA-384 for integrity protection
+* SHA-384 as the hash for key derivation (the TLS 1.2 PRF) and the Finished messages. Record integrity comes from AES-GCM itself, which is an authenticated encryption (AEAD) mode.
 
 ---
 
@@ -186,7 +193,7 @@ Wireshark was configured to use the exported secrets, allowing encrypted TLS tra
 
 ![HTTP Request](screenshots/06-HTTPRequest.png)
 
-After TLS decryption, application-layer traffic became visible.
+Note: this request is Firefox's captive portal check, which is sent over plain HTTP on port 80, so it was readable without decryption. It is included to show the fields of an HTTP request. The decrypted HTTPS traffic (HTTP/2 headers and DNS over HTTPS) is shown in the TLS Traffic Decryption screenshot above.
 
 ### Observed Fields
 
@@ -281,6 +288,14 @@ TLS protects web traffic against:
 
 ---
 
+## TLS 1.2 vs TLS 1.3 (observed in the capture)
+
+* TLS 1.3 only allows forward secret key exchange and a short list of strong cipher suites.
+* The TLS 1.3 handshake needs one round trip instead of two, and encrypts the server certificate.
+* In TLS 1.3 the cipher suite name no longer includes the key exchange, for example `TLS_AES_128_GCM_SHA256`.
+
+---
+
 ## Key Takeaways
 
 * TLS negotiation begins with Client Hello and Server Hello messages.
@@ -296,5 +311,4 @@ TLS protects web traffic against:
 
 * RFC 5246 – TLS 1.2
 * Wireshark Documentation
-* OpenSSL Documentation
 * badssl.com
